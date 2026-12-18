@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-h09sfC0UN/ZoHZ5pmQEH5orso2qEvx/yGC/S26/JP0U='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Upload your photo - DPS Nacharam Alumni Meet 2026</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f1f8f4;margin:0;padding:16px;color:#222}
+.card{max-width:480px;margin:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+h2{color:#006F44;margin:0 0 8px}li{margin:4px 0}
+.btn{display:block;width:100%;box-sizing:border-box;text-align:center;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:bold;color:#fff;background:#6A1B9A;margin:12px 0;cursor:pointer}
+#go{background:#00A86B}#go[disabled]{background:#9ccfb9;cursor:default}
+#pv{display:block;margin:12px auto;max-width:100%;max-height:300px;border-radius:12px;border:1px solid #ddd}
+.ok{color:#1b5e20;font-weight:bold}.err{color:#b71c1c;font-weight:bold}#msg{min-height:24px;margin:8px 0;font-size:16px}
+input[type=file]{display:none}
+.small{font-size:13px;color:#555;margin:0}
+</style>
+</head>
+<body>
+<div class="card" id="bad" hidden>
+  <h2>DPS Nacharam Alumni Meet 2026</h2>
+  <p id="badmsg">This photo link is not valid. Please use the link from your email, or ask the organisers to send it again.</p>
+</div>
+<div class="card" id="main" hidden>
+  <h2>DPS Nacharam Alumni Meet 2026</h2>
+  <p>Hello <b id="who"></b>,</p>
+  <p>Please upload one clear, recent photo of your face. At the check-in desk the team sees it next to your details, so your entry is quick and safe.</p>
+  <ul><li>JPG or PNG, up to <b>2 MB</b></li><li>Only you, face clearly visible, good light, no sunglasses</li></ul>
+  <label class="btn" for="fc">1a. Take a photo now (camera)</label>
+  <input type="file" id="fc" accept="image/*" capture="user">
+  <label class="btn" for="f">1b. Choose a photo from my phone</label>
+  <input type="file" id="f" accept="image/*">
+  <p class="small">A photo from the camera is fine at any size. A photo chosen from your phone must be 2 MB or smaller.</p>
+  <img id="pv" alt="" hidden>
+  <div id="msg"></div>
+  <button class="btn" id="go" disabled>2. Upload photo</button>
+</div>
+<div class="card" id="load"><p>Loading...</p></div>
+<script>
+(function () {
+  "use strict";
+  var API = "https://script.google.com/macros/s/AKfycbz2kIAGet-E9wX8D85qSfYDYNKyRY9iIdaH-v2Hi0E7GywUxlcbpPrjeOlcY3xgipUn/exec";
+  var MAX = 2 * 1024 * 1024, data = null;
+  function $(i) { return document.getElementById(i); }
+  function say(t, c) { var m = $("msg"); m.textContent = t; m.className = c || ""; }
+  function bad(t) { $("load").hidden = true; $("main").hidden = true; $("bad").hidden = false; if (t) $("badmsg").textContent = t; }
+
+  try { if (window.top !== window.self) { bad("Please open this link directly in your browser."); return; } } catch (x) { bad("Please open this link directly in your browser."); return; }
+  var P = (new URLSearchParams(location.search).get("p") || "").trim();
+  if (!/^[A-Za-z0-9_-]{1,40}\.[0-9a-fA-F]{16}$/.test(P)) { bad(); return; }
+
+  fetch(API + "?api=photoinfo&p=" + encodeURIComponent(P), { method: "GET", credentials: "omit", redirect: "follow" })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.ok) { bad(j && j.msg); return; }
+      $("who").textContent = j.name;
+      $("load").hidden = true; $("main").hidden = false;
+    })
+    .catch(function () { bad("Could not reach the server. Please check your internet connection and open the link again."); });
+
+  function pick(inp, cam) {
+    data = null; $("go").disabled = true; $("pv").hidden = true; say("");
+    var file = inp.files && inp.files[0];
+    if (!file) return;
+    if (!cam && file.size > MAX) { say("This photo is " + (file.size / 1048576).toFixed(1) + " MB. The maximum is 2 MB. Please choose a smaller photo.", "err"); return; }
+    if (!/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif)$/i.test(file.name)) { say("Please choose a photo (JPG or PNG).", "err"); return; }
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var s = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+      var w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+      var c = document.createElement("canvas"); c.width = w; c.height = h;
+      var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+      var d = c.toDataURL("image/jpeg", 0.85); URL.revokeObjectURL(url);
+      data = d.split(",")[1]; $("pv").src = d; $("pv").hidden = false; $("go").disabled = false;
+      say("Looks good? Now press Upload photo.", "ok");
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); say("This file could not be read as a photo. Please choose a JPG or PNG photo.", "err"); };
+    img.src = url;
+  }
+  $("fc").addEventListener("change", function () { pick(this, true); });
+  $("f").addEventListener("change", function () { pick(this, false); });
+
+  $("go").addEventListener("click", function () {
+    if (!data) return;
+    var b = this; b.disabled = true; say("Uploading, please wait...");
+    fetch(API, {
+      method: "POST", credentials: "omit", redirect: "follow",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ a: "photo", p: P, img: data })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { say("Thank you! Your photo has been saved. To change it, take or choose another photo and upload again.", "ok"); b.textContent = "Upload again"; }
+        else { say((j && j.msg) || "Upload failed. Please try again.", "err"); }
+        b.disabled = false;
+      })
+      .catch(function () { say("Upload failed. Please check your internet connection and try again.", "err"); b.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
